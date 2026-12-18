@@ -303,7 +303,7 @@ Ascend.Commands.Add('ooc', Lang:t('command.ooc.help'), {}, false, function(sourc
                     multiline = true,
                     args = { 'Proximity OOC | ' .. GetPlayerName(source), message }
                 })
-                TriggerEvent('qb-log:server:CreateLog', 'ooc', 'OOC', 'white', '**' .. GetPlayerName(source) .. '** (CitizenID: ' .. Player.PlayerData.citizenid .. ' | ID: ' .. source .. ') **Message:** ' .. message, false)
+                TriggerEvent('ascend-log:server:CreateLog', 'ooc', 'OOC', 'white', '**' .. GetPlayerName(source) .. '** (CitizenID: ' .. Player.PlayerData.citizenid .. ' | ID: ' .. source .. ') **Message:** ' .. message, false)
             end
         end
     end

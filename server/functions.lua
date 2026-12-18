@@ -419,13 +419,13 @@ function PaycheckInterval()
                 if not payment then payment = Player.PlayerData.job.payment end
                 if Player.PlayerData.job and payment > 0 and (Ascend.Shared.Jobs[Player.PlayerData.job.name].offDutyPay or Player.PlayerData.job.onduty) then
                     if Ascend.Config.Money.PayCheckSociety then
-                        local account = exports['qb-banking']:GetAccountBalance(Player.PlayerData.job.name)
+                        local account = exports['ascend-banking']:GetAccountBalance(Player.PlayerData.job.name)
                         if account ~= 0 then
                             if account < payment then
                                 TriggerClientEvent('Ascend:Notify', Player.PlayerData.source, Lang:t('error.company_too_poor'), 'error')
                             else
                                 Player.Functions.AddMoney('bank', payment, 'paycheck')
-                                exports['qb-banking']:RemoveMoney(Player.PlayerData.job.name, payment, 'Employee Paycheck')
+                                exports['ascend-banking']:RemoveMoney(Player.PlayerData.job.name, payment, 'Employee Paycheck')
                                 TriggerClientEvent('Ascend:Notify', Player.PlayerData.source, Lang:t('info.received_paycheck', { value = payment }))
                             end
                         else
@@ -522,8 +522,8 @@ end
 ---@param source any
 ---@param item string
 function Ascend.Functions.UseItem(source, item)
-    if GetResourceState('qb-inventory') == 'missing' then return end
-    exports['qb-inventory']:UseItem(source, item)
+    if GetResourceState('ascend-inventory') == 'missing' then return end
+    exports['ascend-inventory']:UseItem(source, item)
 end
 
 ---Kick Player
@@ -719,8 +719,8 @@ end
 ---@param amount number
 ---@return boolean
 function Ascend.Functions.HasItem(source, items, amount)
-    if GetResourceState('qb-inventory') == 'missing' then return end
-    return exports['qb-inventory']:HasItem(source, items, amount)
+    if GetResourceState('ascend-inventory') == 'missing' then return end
+    return exports['ascend-inventory']:HasItem(source, items, amount)
 end
 
 ---Notify
