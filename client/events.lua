@@ -161,8 +161,8 @@ RegisterNetEvent('Ascend:Client:VehicleInfo', function(info)
     local plate = Ascend.Functions.GetPlate(info.vehicle)
     local hasKeys = true
 
-    if GetResourceState('qb-vehiclekeys') == 'started' then
-        hasKeys = exports['qb-vehiclekeys']:HasKeys(plate)
+    if GetResourceState('ascend-vehiclekeys') == 'started' then
+        hasKeys = exports['ascend-vehiclekeys']:HasKeys(plate)
     end
 
     local data = {

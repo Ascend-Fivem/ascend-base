@@ -35,7 +35,7 @@ RegisterNetEvent('Ascend:DebugSomething', function(tbl, indent, resource)
 end)
 
 function Ascend.Debug(tbl, indent)
-    local resource = GetInvokingResource() or 'qb-core'
+    local resource = GetInvokingResource() or 'ascend-base'
     print(('^4[ %s : DEBUG]^0'):format(resource))
     tPrint(tbl, indent)
     print('^4[ END DEBUG ]^0')

@@ -192,7 +192,7 @@ function Player:AddMoney(moneytype, amount, reason)
     if not self.Offline then
         self:UpdateClient('money', self.PlayerData.money)
         local logExtra = amount > 100000
-        TriggerEvent('qb-log:server:CreateLog', 'playermoney', 'AddMoney', 'lightgreen',
+        TriggerEvent('ascend-log:server:CreateLog', 'playermoney', 'AddMoney', 'lightgreen',
             '**' .. self.PlayerData.name ..
             ' (citizenid: ' .. self.PlayerData.citizenid ..
             ' | id: ' .. self.PlayerData.source .. ')** $' .. amount ..
@@ -222,7 +222,7 @@ function Player:RemoveMoney(moneytype, amount, reason)
     if not self.Offline then
         self:UpdateClient('money', self.PlayerData.money)
         local logExtra = amount > 100000
-        TriggerEvent('qb-log:server:CreateLog', 'playermoney', 'RemoveMoney', 'red',
+        TriggerEvent('ascend-log:server:CreateLog', 'playermoney', 'RemoveMoney', 'red',
             '**' .. self.PlayerData.name ..
             ' (citizenid: ' .. self.PlayerData.citizenid ..
             ' | id: ' .. self.PlayerData.source .. ')** $' .. amount ..
@@ -231,7 +231,7 @@ function Player:RemoveMoney(moneytype, amount, reason)
             ' reason: ' .. reason, logExtra)
         TriggerClientEvent('hud:client:OnMoneyChange', self.PlayerData.source, moneytype, amount, true)
         if moneytype == 'bank' then
-            TriggerClientEvent('qb-phone:client:RemoveBankMoney', self.PlayerData.source, amount)
+            TriggerClientEvent('ascend-phone:client:RemoveBankMoney', self.PlayerData.source, amount)
         end
         TriggerClientEvent('Ascend:Client:OnMoneyChange', self.PlayerData.source, moneytype, amount, 'remove', reason)
         TriggerEvent('Ascend:Server:OnMoneyChange', self.PlayerData.source, moneytype, amount, 'remove', reason)
@@ -249,7 +249,7 @@ function Player:SetMoney(moneytype, amount, reason)
     self.PlayerData.money[moneytype] = amount
     if not self.Offline then
         self:UpdateClient('money', self.PlayerData.money)
-        TriggerEvent('qb-log:server:CreateLog', 'playermoney', 'SetMoney', 'green',
+        TriggerEvent('ascend-log:server:CreateLog', 'playermoney', 'SetMoney', 'green',
             '**' .. self.PlayerData.name ..
             ' (citizenid: ' .. self.PlayerData.citizenid ..
             ' | id: ' .. self.PlayerData.source .. ')** $' .. amount ..
@@ -330,7 +330,7 @@ function Ascend.Player.Login(source, citizenid, newData)
                 Ascend.Player.CheckPlayerData(source, PlayerData)
             else
                 DropPlayer(source, Lang:t('info.exploit_dropped'))
-                TriggerEvent('qb-log:server:CreateLog', 'anticheat', 'Anti-Cheat', 'white', GetPlayerName(source) .. ' Has Been Dropped For Character Joining Exploit', false)
+                TriggerEvent('ascend-log:server:CreateLog', 'anticheat', 'Anti-Cheat', 'white', GetPlayerName(source) .. ' Has Been Dropped For Character Joining Exploit', false)
                 return false
             end
         else
@@ -442,8 +442,8 @@ function Ascend.Player.CheckPlayerData(source, PlayerData)
         end
     end
 
-    if not Offline and GetResourceState('qb-inventory') ~= 'missing' then
-        PlayerData.items = exports['qb-inventory']:LoadInventory(PlayerData.source, PlayerData.citizenid)
+    if not Offline and GetResourceState('ascend-inventory') ~= 'missing' then
+        PlayerData.items = exports['ascend-inventory']:LoadInventory(PlayerData.source, PlayerData.citizenid)
     end
 
     return Ascend.Player.CreatePlayer(PlayerData, Offline)
@@ -502,7 +502,7 @@ function Ascend.Player.Save(source)
             position  = json.encode(pcoords),
             metadata  = json.encode(PlayerData.metadata)
         })
-        if GetResourceState('qb-inventory') ~= 'missing' then exports['qb-inventory']:SaveInventory(source) end
+        if GetResourceState('ascend-inventory') ~= 'missing' then exports['ascend-inventory']:SaveInventory(source) end
         Ascend.ShowSuccess(resourceName, PlayerData.name .. ' PLAYER SAVED!')
     else
         Ascend.ShowError(resourceName, 'ERROR Ascend.PLAYER.SAVE - PLAYERDATA IS EMPTY!')
@@ -523,7 +523,7 @@ function Ascend.Player.SaveOffline(PlayerData)
             position  = json.encode(PlayerData.position),
             metadata  = json.encode(PlayerData.metadata)
         })
-        if GetResourceState('qb-inventory') ~= 'missing' then exports['qb-inventory']:SaveInventory(PlayerData, true) end
+        if GetResourceState('ascend-inventory') ~= 'missing' then exports['ascend-inventory']:SaveInventory(PlayerData, true) end
         Ascend.ShowSuccess(resourceName, PlayerData.name .. ' OFFLINE PLAYER SAVED!')
     else
         Ascend.ShowError(resourceName, 'ERROR Ascend.PLAYER.SAVEOFFLINE - PLAYERDATA IS EMPTY!')
@@ -558,13 +558,13 @@ function Ascend.Player.DeleteCharacter(source, citizenid)
         end
         MySQL.transaction(queries, function(result2)
             if result2 then
-                TriggerEvent('qb-log:server:CreateLog', 'joinleave', 'Character Deleted', 'red',
+                TriggerEvent('ascend-log:server:CreateLog', 'joinleave', 'Character Deleted', 'red',
                     '**' .. GetPlayerName(source) .. '** ' .. license .. ' deleted **' .. citizenid .. '**..')
             end
         end)
     else
         DropPlayer(source, Lang:t('info.exploit_dropped'))
-        TriggerEvent('qb-log:server:CreateLog', 'anticheat', 'Anti-Cheat', 'white', GetPlayerName(source) .. ' Has Been Dropped For Character Deletion Exploit', true)
+        TriggerEvent('ascend-log:server:CreateLog', 'anticheat', 'Anti-Cheat', 'white', GetPlayerName(source) .. ' Has Been Dropped For Character Deletion Exploit', true)
     end
 end
 
@@ -586,7 +586,7 @@ function Ascend.Player.ForceDeleteCharacter(citizenid)
     end
     MySQL.transaction(queries, function(result2)
         if result2 then
-            TriggerEvent('qb-log:server:CreateLog', 'joinleave', 'Character Force Deleted', 'red',
+            TriggerEvent('ascend-log:server:CreateLog', 'joinleave', 'Character Force Deleted', 'red',
                 'Character **' .. citizenid .. '** got deleted')
         end
     end)

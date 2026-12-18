@@ -46,7 +46,7 @@ function Ascend.Functions.GetCoords(entity)
 end
 
 function Ascend.Functions.HasItem(items, amount)
-    return exports['qb-inventory']:HasItem(items, amount)
+    return exports['ascend-inventory']:HasItem(items, amount)
 end
 
 ---Returns the full character name
@@ -1132,4 +1132,4 @@ for functionName, func in pairs(Ascend.Functions) do
 end
 
 -- Access a specific function directly:
--- exports['qb-core']:Notify('Hello Player!')
+-- exports['ascend-base']:Notify('Hello Player!')

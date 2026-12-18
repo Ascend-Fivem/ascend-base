@@ -11,7 +11,7 @@ AddEventHandler('playerDropped', function(reason)
     local src = source
     if not Ascend.Players[src] then return end
     local player = Ascend.Players[src]
-    TriggerEvent('qb-log:server:CreateLog', 'joinleave', 'Dropped', 'red', '**' .. GetPlayerName(src) .. '** (' .. player.PlayerData.license .. ') left..' .. '\n **Reason:** ' .. reason)
+    TriggerEvent('ascend-log:server:CreateLog', 'joinleave', 'Dropped', 'red', '**' .. GetPlayerName(src) .. '** (' .. player.PlayerData.license .. ') left..' .. '\n **Reason:** ' .. reason)
     player.Functions.Save()
     TriggerEvent('Ascend:Server:PlayerDropped', src)
     TriggerEvent('Ascend:Server:OnPlayerUnload', src)
