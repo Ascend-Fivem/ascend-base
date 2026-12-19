@@ -45,8 +45,25 @@ function Ascend.Functions.GetCoords(entity)
     return vector4(coords.x, coords.y, coords.z, GetEntityHeading(entity))
 end
 
+---Checks whether the player has an item, or every item in a list, in ox_inventory
+---@param items string | string[] | table<string, number> an item name, a list of names, or names mapped to the amount needed
+---@param amount? number the amount needed of each item; replaces the amounts in a table of names and amounts
+---@return boolean
 function Ascend.Functions.HasItem(items, amount)
-    return exports['ascend-inventory']:HasItem(items, amount)
+    if type(items) ~= 'table' then
+        return exports.ox_inventory:GetItemCount(items) >= (amount or 1)
+    end
+
+    local isArray = table.type(items) == 'array'
+
+    for key, value in pairs(items) do
+        local name = isArray and value or key
+        local needed = amount or (not isArray and tonumber(value)) or 1
+
+        if exports.ox_inventory:GetItemCount(name) < needed then return false end
+    end
+
+    return true
 end
 
 ---Returns the full character name
