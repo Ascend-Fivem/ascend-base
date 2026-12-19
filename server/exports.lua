@@ -107,7 +107,19 @@ end
 Ascend.Functions.UpdateJob = UpdateJob
 exports('UpdateJob', UpdateJob)
 
+-- Items are defined in ox_inventory/data/items.lua, which can't change at runtime. The item exports
+-- below only change the Ascend.Shared.Items mirror, so they warn whenever they're used.
+local mirrorOnlyWarning = "%s used %s for '%s'. Only Ascend.Shared.Items changed: "
+    .. 'define items in ox_inventory/data/items.lua.'
+
+---@param exportName string
+---@param itemName string
+local function warnMirrorOnly(exportName, itemName)
+    lib.print.warn(mirrorOnlyWarning:format(GetInvokingResource() or GetCurrentResourceName(), exportName, itemName))
+end
+
 -- Single add item
+---@deprecated Define items in ox_inventory/data/items.lua instead.
 local function AddItem(itemName, item)
     if type(itemName) ~= 'string' then
         return false, 'invalid_item_name'
@@ -118,6 +130,7 @@ local function AddItem(itemName, item)
     end
 
     Ascend.Shared.Items[itemName] = item
+    warnMirrorOnly('AddItem', itemName)
 
     TriggerClientEvent('Ascend:Client:OnSharedUpdate', -1, 'Items', itemName, item)
     TriggerEvent('Ascend:Server:UpdateObject')
@@ -128,6 +141,7 @@ Ascend.Functions.AddItem = AddItem
 exports('AddItem', AddItem)
 
 -- Single update item
+---@deprecated Change items in ox_inventory/data/items.lua instead.
 local function UpdateItem(itemName, item)
     if type(itemName) ~= 'string' then
         return false, 'invalid_item_name'
@@ -136,6 +150,7 @@ local function UpdateItem(itemName, item)
         return false, 'item_not_exists'
     end
     Ascend.Shared.Items[itemName] = item
+    warnMirrorOnly('UpdateItem', itemName)
     TriggerClientEvent('Ascend:Client:OnSharedUpdate', -1, 'Items', itemName, item)
     TriggerEvent('Ascend:Server:UpdateObject')
     return true, 'success'
@@ -145,14 +160,18 @@ Ascend.Functions.UpdateItem = UpdateItem
 exports('UpdateItem', UpdateItem)
 
 -- Multiple Add Items
+---@deprecated Define items in ox_inventory/data/items.lua instead.
 local function AddItems(items)
     for key, value in pairs(items) do
         if type(key) ~= 'string' then return false, 'invalid_item_name', value end
         if Ascend.Shared.Items[key] then return false, 'item_exists', value end
     end
+    local names = {}
     for key, value in pairs(items) do
         Ascend.Shared.Items[key] = value
+        names[#names + 1] = key
     end
+    warnMirrorOnly('AddItems', table.concat(names, ', '))
     TriggerClientEvent('Ascend:Client:OnSharedUpdateMultiple', -1, 'Items', items)
     TriggerEvent('Ascend:Server:UpdateObject')
     return true, 'success', nil
@@ -162,6 +181,7 @@ Ascend.Functions.AddItems = AddItems
 exports('AddItems', AddItems)
 
 -- Single Remove Item
+---@deprecated Remove items from ox_inventory/data/items.lua instead.
 local function RemoveItem(itemName)
     if type(itemName) ~= 'string' then
         return false, 'invalid_item_name'
@@ -172,6 +192,7 @@ local function RemoveItem(itemName)
     end
 
     Ascend.Shared.Items[itemName] = nil
+    warnMirrorOnly('RemoveItem', itemName)
 
     TriggerClientEvent('Ascend:Client:OnSharedUpdate', -1, 'Items', itemName, nil)
     TriggerEvent('Ascend:Server:UpdateObject')
