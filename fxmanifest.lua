@@ -6,6 +6,7 @@ description 'Core resource for the framework, contains all the core functionalit
 version '1.0.0'
 
 shared_scripts {
+    'bridge/qb/shared/*.lua', -- keep first, see the note in bridge/qb/shared/qb-core.lua
     'config.lua',
     'shared/locale.lua',
     'locale/en.lua',
@@ -24,7 +25,8 @@ client_scripts {
     'client/functions.lua',
     'client/loops.lua',
     'client/events.lua',
-    'client/drawtext.lua'
+    'client/drawtext.lua',
+    'bridge/qb/client/*.lua'
 }
 
 server_scripts {
@@ -34,12 +36,14 @@ server_scripts {
     'server/events.lua',
     'server/commands.lua',
     'server/exports.lua',
-    'server/debug.lua'
+    'server/debug.lua',
+    'bridge/qb/server/*.lua'
 }
 
 ui_page 'html/index.html'
 
 files {
+    'bridge/qb/names.lua',
     'html/index.html',
     'html/css/style.css',
     'html/css/drawtext.css',
@@ -47,3 +51,5 @@ files {
 }
 
 dependency 'oxmysql'
+
+provide 'qb-core'

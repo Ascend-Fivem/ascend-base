@@ -9,11 +9,12 @@ end
 
 function Ascend.Functions.TriggerCallback(name, ...)
     local cb = nil
-    local args = { ... }
+    local args = table.pack(...)
+    local firstArg = 1
 
     if Ascend.Shared.IsFunction(args[1]) then
         cb = args[1]
-        table.remove(args, 1)
+        firstArg = 2
     end
 
     Ascend.ServerCallbacks[name] = {
@@ -21,7 +22,7 @@ function Ascend.Functions.TriggerCallback(name, ...)
         promise = promise.new()
     }
 
-    TriggerServerEvent('Ascend:Server:TriggerCallback', name, table.unpack(args))
+    TriggerServerEvent('Ascend:Server:TriggerCallback', name, table.unpack(args, firstArg, args.n))
 
     if cb == nil then
         Citizen.Await(Ascend.ServerCallbacks[name].promise)
@@ -1132,4 +1133,4 @@ for functionName, func in pairs(Ascend.Functions) do
 end
 
 -- Access a specific function directly:
--- exports['ascend-base']:Notify('Hello Player!')
+-- exports['qb-core']:Notify('Hello Player!')

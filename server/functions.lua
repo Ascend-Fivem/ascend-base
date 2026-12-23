@@ -454,11 +454,12 @@ end
 function Ascend.Functions.TriggerClientCallback(name, source, ...)
     if not source then return end
     local cb = nil
-    local args = { ... }
+    local args = table.pack(...)
+    local firstArg = 1
 
     if Ascend.Shared.IsFunction(args[1]) then
         cb = args[1]
-        table.remove(args, 1)
+        firstArg = 2
     end
 
     Ascend.ClientCallbacks[name .. source] = {
@@ -466,7 +467,7 @@ function Ascend.Functions.TriggerClientCallback(name, source, ...)
         promise = promise.new()
     }
 
-    TriggerClientEvent('Ascend:Client:TriggerClientCallback', source, name, table.unpack(args))
+    TriggerClientEvent('Ascend:Client:TriggerClientCallback', source, name, table.unpack(args, firstArg, args.n))
 
     if cb == nil then
         Citizen.Await(Ascend.ClientCallbacks[name .. source].promise)
@@ -523,7 +524,11 @@ end
 ---@param item string
 function Ascend.Functions.UseItem(source, item)
     if GetResourceState('ascend-inventory') == 'missing' then return end
-    exports['ascend-inventory']:UseItem(source, item)
+
+    local itemData = exports['ascend-inventory']:GetItemByName(source, item)
+    if not itemData then return end
+
+    exports['ascend-inventory']:UseItem(item, source, itemData)
 end
 
 ---Kick Player
@@ -579,6 +584,7 @@ function Ascend.Functions.AddPermission(source, permission)
     if not IsPlayerAceAllowed(source, permission) then
         ExecuteCommand(('add_principal player.%s Ascend.%s'):format(source, permission))
         Ascend.Commands.Refresh(source)
+        TriggerClientEvent('Ascend:Client:OnPermissionUpdate', source)
     end
 end
 
@@ -590,13 +596,19 @@ function Ascend.Functions.RemovePermission(source, permission)
         if IsPlayerAceAllowed(source, permission) then
             ExecuteCommand(('remove_principal player.%s Ascend.%s'):format(source, permission))
             Ascend.Commands.Refresh(source)
+            TriggerClientEvent('Ascend:Client:OnPermissionUpdate', source)
         end
     else
+        local removed = false
         for _, v in pairs(Ascend.Config.Server.Permissions) do
             if IsPlayerAceAllowed(source, v) then
                 ExecuteCommand(('remove_principal player.%s Ascend.%s'):format(source, v))
                 Ascend.Commands.Refresh(source)
+                removed = true
             end
+        end
+        if removed then
+            TriggerClientEvent('Ascend:Client:OnPermissionUpdate', source)
         end
     end
 end
