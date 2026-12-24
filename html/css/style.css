@@ -1,8 +1,6 @@
 :root {
     --font-primary: "Exo 2", sans-serif;
     --font-weight-regular: 400;
-    --font-weight-medium: 500;
-    --md-elevation-1: 0px 1px 3px 1px rgba(0, 0, 0, 0.15);
 }
 
 * {
@@ -15,51 +13,46 @@ html::-webkit-scrollbar {
 }
 
 .success {
-    --accent: #006e1c;
-}
-.primary {
-    --accent: #0061a4;
-}
-.warning {
-    --accent: #7d5800;
-}
-.error {
-    --accent: #ba1a1a;
-}
-.police {
-    --accent: #0062a1;
-}
-.ambulance {
-    --accent: #006874;
+    --accent: #6bcf6b;
 }
 
-.success,
-.primary,
-.warning,
-.error,
-.police,
+.primary {
+    --accent: #5ba3e0;
+}
+
+.warning {
+    --accent: #f0a848;
+}
+
+.error {
+    --accent: #f44336;
+}
+
+.police {
+    --accent: #5c84ff;
+}
+
 .ambulance {
-    background-color: #211f26;
-    color: #e6e1e5;
-    padding: 12px 16px;
-    font-weight: var(--font-weight-medium);
-    box-shadow: var(--md-elevation-1);
+    --accent: #3fc1c9;
 }
 
 .notify-item {
-    display: flex;
-    align-items: flex-start;
-    gap: 10px;
-    border-radius: 0;
-    min-width: 280px;
-    max-width: 400px;
-    opacity: 0;
-    transform: translateX(16px);
-    transition:
-        opacity 0.2s ease,
-        transform 0.2s ease;
     position: relative;
+    display: flex;
+    align-items: stretch;
+    width: 22em;
+    max-width: 90vw;
+    min-height: 3.5em;
     overflow: hidden;
+    background: rgba(10, 10, 13, 0.95);
+    border-radius: 3px;
+    box-shadow: 0 3px 12px rgba(0, 0, 0, 0.35);
+    color: #e8e8ec;
+    /* 16px on a 1080p screen, and scales with the screen height */
+    font-size: clamp(12px, 1.4815vh, 32px);
+    opacity: 0;
+    transform: translateX(var(--slide-from, 1.5em));
+    transition: opacity 0.25s ease, transform 0.25s ease;
 }
 
 .notify-item.notify-show {
@@ -67,58 +60,83 @@ html::-webkit-scrollbar {
     transform: translateX(0);
 }
 
-.notify-item.notify-hide {
-    opacity: 0;
-    transform: translateX(16px);
-    transition:
-        opacity 0.3s ease,
-        transform 0.3s ease;
+/* The icon sits on a tinted block with a slanted edge, followed by a slanted line in the same colour. */
+.notify-badge {
+    position: relative;
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 3.6em;
+    padding-right: 0.5em;
+    color: var(--accent);
+}
+
+.notify-badge::before,
+.notify-badge::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: var(--accent);
+}
+
+.notify-badge::before {
+    clip-path: polygon(0 0, calc(100% - 0.2em) 0, calc(100% - 1.1em) 100%, 0 100%);
+    opacity: 0.18;
+}
+
+.notify-badge::after {
+    clip-path: polygon(calc(100% - 0.2em) 0, 100% 0, calc(100% - 0.9em) 100%, calc(100% - 1.1em) 100%);
 }
 
 .notify-icon {
-    color: var(--accent);
-    flex-shrink: 0;
-    font-size: 20px;
-    margin-top: 1px;
+    position: relative;
+    font-size: 1.4em;
 }
 
 .notify-content {
+    display: flex;
     flex: 1;
+    flex-direction: column;
+    justify-content: center;
     min-width: 0;
+    padding: 0.65em 0.9em 0.9em 0.5em;
+}
+
+.notify-message,
+.notify-caption {
+    font-family: "Segoe UI", system-ui, sans-serif;
+    line-height: 1.4;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
 }
 
 .notify-message {
-    font-size: clamp(12px, 1.1vw, 16px);
-    line-height: 1.4;
-}
-
-.notify-multiline {
-    white-space: pre-wrap;
-    word-break: break-word;
+    font-size: 0.875em;
+    font-weight: 600;
 }
 
 .notify-caption {
-    font-size: clamp(10px, 0.9vw, 14px);
-    margin-top: 2px;
-    opacity: 0.75;
+    margin-top: 0.15em;
+    color: rgba(232, 232, 236, 0.6);
+    font-size: 0.75em;
 }
 
-.notify-progress {
+.notify-timer {
     position: absolute;
-    bottom: 0;
-    left: 0;
-    height: 3px;
-    width: 100%;
-    background: var(--accent);
-    opacity: 0.35;
+    right: 0.6em;
+    bottom: 0.35em;
+    left: 4.1em;
+    height: 0.2em;
+    background: repeating-linear-gradient(110deg, var(--accent) 0 0.6em, transparent 0.6em 0.8em);
     animation: notify-shrink linear forwards;
 }
 
 @keyframes notify-shrink {
     from {
-        width: 100%;
+        clip-path: inset(0 0 0 0);
     }
     to {
-        width: 0%;
+        clip-path: inset(0 100% 0 0);
     }
 }

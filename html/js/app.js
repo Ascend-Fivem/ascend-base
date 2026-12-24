@@ -66,15 +66,30 @@ const getContainer = () => {
         flexDirection: isBottom ? "column-reverse" : "column",
         gap: "8px",
         zIndex: "9999",
-        maxWidth: "400px",
         pointerEvents: "none",
         ...(POSITION_MAP[pos] ?? POSITION_MAP["right"]),
     });
+    container.style.setProperty("--slide-from", pos.endsWith("left") ? "-1.5em" : "1.5em");
     document.body.appendChild(container);
     return container;
 };
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+const BLOCKED_TAGS = "script, style, link, meta, base, iframe, object, embed, form, svg, math";
+
+// Scripts can put simple HTML in their text. Player names can end up there too,
+// so anything that could run code is removed.
+const setText = (element, text) => {
+    const { body } = new DOMParser().parseFromString(String(text ?? ""), "text/html");
+    body.querySelectorAll(BLOCKED_TAGS).forEach((node) => node.remove());
+    body.querySelectorAll("*").forEach((node) => {
+        for (const { name, value } of [...node.attributes]) {
+            if (name.startsWith("on") || /^\s*javascript:/i.test(value)) node.removeAttribute(name);
+        }
+    });
+    element.replaceChildren(...body.childNodes);
+};
 
 const showNotif = async ({ data }) => {
     if (data?.action !== "notify") return;
@@ -93,13 +108,15 @@ const showNotif = async ({ data }) => {
     const item = document.createElement("div");
     item.className = `notify-item ${style.classes}`;
     item.innerHTML = `
-        ${iconHtml}
+        <div class="notify-badge">${iconHtml}</div>
         <div class="notify-content">
-            <div class="notify-message${!caption ? " notify-multiline" : ""}">${message}</div>
-            ${caption ? `<div class="notify-caption">${caption}</div>` : ""}
+            <div class="notify-message"></div>
+            ${caption ? `<div class="notify-caption"></div>` : ""}
         </div>
-        ${showProgress ? `<div class="notify-progress" style="animation-duration:${duration}ms"></div>` : ""}
+        ${showProgress ? `<div class="notify-timer" style="animation-duration:${duration}ms"></div>` : ""}
     `;
+    setText(item.querySelector(".notify-message"), message);
+    if (caption) setText(item.querySelector(".notify-caption"), caption);
 
     const c = getContainer();
     c.appendChild(item);
@@ -110,7 +127,6 @@ const showNotif = async ({ data }) => {
     if (duration > 0) {
         setTimeout(() => {
             item.classList.remove("notify-show");
-            item.classList.add("notify-hide");
             setTimeout(() => item.remove(), 350);
         }, duration);
     }
