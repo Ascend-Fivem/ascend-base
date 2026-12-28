@@ -448,7 +448,8 @@ function Ascend.Player.CheckPlayerData(source, PlayerData)
         end
     end
 
-    if not Offline and usesAscendInventory() then
+    -- Offline players need their items too: SaveOffline writes PlayerData.items back, so an empty list would wipe them
+    if usesAscendInventory() then
         PlayerData.items = exports['ascend-inventory']:LoadInventory(PlayerData.source, PlayerData.citizenid)
     end
 
