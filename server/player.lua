@@ -387,6 +387,12 @@ end
 
 -- ─────────────────────────── data validation / construction ─────────────────
 
+-- ox_inventory loads and saves items by itself. Both inventories keep them in players.inventory,
+-- so ascend-inventory has to stay out of it while ox_inventory is running.
+local function usesAscendInventory()
+    return GetResourceState('ascend-inventory') ~= 'missing' and GetResourceState('ox_inventory') ~= 'started'
+end
+
 function Ascend.Player.CheckPlayerData(source, PlayerData)
     PlayerData    = PlayerData or {}
     local Offline = not source
@@ -442,7 +448,7 @@ function Ascend.Player.CheckPlayerData(source, PlayerData)
         end
     end
 
-    if not Offline and GetResourceState('ascend-inventory') ~= 'missing' then
+    if not Offline and usesAscendInventory() then
         PlayerData.items = exports['ascend-inventory']:LoadInventory(PlayerData.source, PlayerData.citizenid)
     end
 
@@ -502,7 +508,7 @@ function Ascend.Player.Save(source)
             position  = json.encode(pcoords),
             metadata  = json.encode(PlayerData.metadata)
         })
-        if GetResourceState('ascend-inventory') ~= 'missing' then exports['ascend-inventory']:SaveInventory(source) end
+        if usesAscendInventory() then exports['ascend-inventory']:SaveInventory(source) end
         Ascend.ShowSuccess(resourceName, PlayerData.name .. ' PLAYER SAVED!')
     else
         Ascend.ShowError(resourceName, 'ERROR Ascend.PLAYER.SAVE - PLAYERDATA IS EMPTY!')
@@ -523,7 +529,7 @@ function Ascend.Player.SaveOffline(PlayerData)
             position  = json.encode(PlayerData.position),
             metadata  = json.encode(PlayerData.metadata)
         })
-        if GetResourceState('ascend-inventory') ~= 'missing' then exports['ascend-inventory']:SaveInventory(PlayerData, true) end
+        if usesAscendInventory() then exports['ascend-inventory']:SaveInventory(PlayerData, true) end
         Ascend.ShowSuccess(resourceName, PlayerData.name .. ' OFFLINE PLAYER SAVED!')
     else
         Ascend.ShowError(resourceName, 'ERROR Ascend.PLAYER.SAVEOFFLINE - PLAYERDATA IS EMPTY!')

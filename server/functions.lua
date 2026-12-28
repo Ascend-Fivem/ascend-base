@@ -519,10 +519,20 @@ function Ascend.Functions.CanUseItem(item)
     return Ascend.UsableItems[item]
 end
 
----Use item
----@param source any
+---Runs an item's use callback, if the player has one, with ox_inventory if it's running or else with ascend-inventory
+---@param source number
 ---@param item string
 function Ascend.Functions.UseItem(source, item)
+    if GetResourceState('ox_inventory') == 'started' then
+        local usable = Ascend.UsableItems[item]
+        local slot = usable and exports.ox_inventory:GetSlotWithItem(source, item)
+        if not slot then return end
+
+        slot.info, slot.amount = slot.metadata, slot.count -- the names ascend-inventory uses
+        usable.func(source, slot)
+        return
+    end
+
     if GetResourceState('ascend-inventory') == 'missing' then return end
 
     local itemData = exports['ascend-inventory']:GetItemByName(source, item)
@@ -725,14 +735,32 @@ end
 
 -- Utility functions
 
----Check if a player has an item [deprecated]
----@param source any
----@param items table|string
----@param amount number
----@return boolean
+---Checks whether a player has an item, or every item in a list, in ox_inventory if it's running or else in ascend-inventory [deprecated]
+---@param source number
+---@param items string | string[] | table<string, number> an item name, a list of names, or names mapped to the amount needed
+---@param amount? number the amount needed of each item; replaces the amounts in a table of names and amounts
+---@return boolean?
 function Ascend.Functions.HasItem(source, items, amount)
-    if GetResourceState('ascend-inventory') == 'missing' then return end
-    return exports['ascend-inventory']:HasItem(source, items, amount)
+    if GetResourceState('ox_inventory') ~= 'started' then
+        if GetResourceState('ascend-inventory') == 'missing' then return end
+
+        return exports['ascend-inventory']:HasItem(source, items, amount)
+    end
+
+    if type(items) ~= 'table' then
+        return exports.ox_inventory:GetItemCount(source, items) >= (amount or 1)
+    end
+
+    local isArray = table.type(items) == 'array'
+
+    for key, value in pairs(items) do
+        local name = isArray and value or key
+        local needed = amount or (not isArray and value) or 1
+
+        if exports.ox_inventory:GetItemCount(source, name) < needed then return false end
+    end
+
+    return true
 end
 
 ---Notify
