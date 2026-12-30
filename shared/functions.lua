@@ -45,6 +45,7 @@ function Ascend.Shared.FirstToUpper(value)
 end
 
 function Ascend.Shared.Round(value, numDecimalPlaces)
+    value = tonumber(value) or 0
     if not numDecimalPlaces then return math.floor(value + 0.5) end
     local power = 10 ^ numDecimalPlaces
     return math.floor((value * power) + 0.5) / (power)

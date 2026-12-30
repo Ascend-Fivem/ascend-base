@@ -1,5 +1,4 @@
 RegisterNetEvent('Ascend:Client:OnPlayerLoaded', function()
-    ShutdownLoadingScreenNui()
     LocalPlayer.state:set('isLoggedIn', true, false)
     if not Ascend.Config.Server.PVP then return end
     SetCanAttackFriendly(PlayerPedId(), true, false)
@@ -18,99 +17,37 @@ end)
 -- Teleport Commands
 
 RegisterNetEvent('Ascend:Command:TeleportToPlayer', function(coords)
-    local ped = PlayerPedId()
-    SetPedCoordsKeepVehicle(ped, coords.x, coords.y, coords.z)
+    Ascend.ZexM.Teleport(coords.x, coords.y, coords.z)
 end)
 
 RegisterNetEvent('Ascend:Command:TeleportToCoords', function(x, y, z, h)
-    local ped = PlayerPedId()
-    SetPedCoordsKeepVehicle(ped, x, y, z)
-    SetEntityHeading(ped, h or GetEntityHeading(ped))
+    Ascend.ZexM.Teleport(x, y, z, h or nil)
 end)
 
 RegisterNetEvent('Ascend:Command:GoToMarker', function()
-    local PlayerPedId = PlayerPedId
-    local GetEntityCoords = GetEntityCoords
-    local GetGroundZFor_3dCoord = GetGroundZFor_3dCoord
-
     local blipMarker <const> = GetFirstBlipInfoId(8)
-    if not DoesBlipExist(blipMarker) then
+    local coords = DoesBlipExist(blipMarker) and GetBlipInfoIdCoord(blipMarker)
+    if not coords or (math.abs(coords.x) < 1.0 and math.abs(coords.y) < 1.0) then
         Ascend.Functions.Notify(Lang:t('error.no_waypoint'), 'error', 5000)
-        return 'marker'
+        return
     end
 
-    -- Fade screen to hide how clients get teleported.
-    DoScreenFadeOut(650)
-    while not IsScreenFadedOut() do
-        Wait(0)
+    local before = GetEntityCoords(PlayerPedId())
+    local ground = Ascend.ZexM.GroundAt(coords.x, coords.y)
+
+    -- The ground isn't loaded that far: go there first, the game then loads it.
+    if not ground then
+        Ascend.ZexM.Teleport(coords.x, coords.y, coords.z > 1.0 and coords.z or before.z)
+        ground = Ascend.ZexM.GroundAt(coords.x, coords.y)
     end
 
-    local ped, coords <const> = PlayerPedId(), GetBlipInfoIdCoord(blipMarker)
-    local vehicle = GetVehiclePedIsIn(ped, false)
-    local oldCoords <const> = GetEntityCoords(ped)
-
-    -- Unpack coords instead of having to unpack them while iterating.
-    -- 825.0 seems to be the max a player can reach while 0.0 being the lowest.
-    local x, y, groundZ, Z_START = coords['x'], coords['y'], 850.0, 950.0
-    local found = false
-    if vehicle > 0 then
-        FreezeEntityPosition(vehicle, true)
-    else
-        FreezeEntityPosition(ped, true)
-    end
-
-    for i = Z_START, 0, -25.0 do
-        local z = i
-        if (i % 2) ~= 0 then
-            z = Z_START - i
-        end
-
-        NewLoadSceneStart(x, y, z, x, y, z, 50.0, 0)
-        local curTime = GetGameTimer()
-        while IsNetworkLoadingScene() do
-            if GetGameTimer() - curTime > 1000 then
-                break
-            end
-            Wait(0)
-        end
-        NewLoadSceneStop()
-        SetPedCoordsKeepVehicle(ped, x, y, z)
-
-        while not HasCollisionLoadedAroundEntity(ped) do
-            RequestCollisionAtCoord(x, y, z)
-            if GetGameTimer() - curTime > 1000 then
-                break
-            end
-            Wait(0)
-        end
-
-        -- Get ground coord. As mentioned in the natives, this only works if the client is in render distance.
-        found, groundZ = GetGroundZFor_3dCoord(x, y, z, false);
-        if found then
-            Wait(0)
-            SetPedCoordsKeepVehicle(ped, x, y, groundZ)
-            break
-        end
-        Wait(0)
-    end
-
-    -- Remove black screen once the loop has ended.
-    DoScreenFadeIn(650)
-    if vehicle > 0 then
-        FreezeEntityPosition(vehicle, false)
-    else
-        FreezeEntityPosition(ped, false)
-    end
-
-    if not found then
-        -- If we can't find the coords, set the coords to the old ones.
-        -- We don't unpack them before since they aren't in a loop and only called once.
-        SetPedCoordsKeepVehicle(ped, oldCoords['x'], oldCoords['y'], oldCoords['z'] - 1.0)
+    if not ground then
+        Ascend.ZexM.Teleport(before.x, before.y, before.z)
         Ascend.Functions.Notify(Lang:t('error.tp_error'), 'error', 5000)
+        return
     end
 
-    -- If Z coord was found, set coords in found coords.
-    SetPedCoordsKeepVehicle(ped, x, y, groundZ)
+    Ascend.ZexM.Teleport(coords.x, coords.y, ground + 1.0)
     Ascend.Functions.Notify(Lang:t('success.teleported_waypoint'), 'success', 5000)
 end)
 
@@ -118,43 +55,22 @@ end)
 
 RegisterNetEvent('Ascend:Command:SpawnVehicle', function(vehName)
     local ped = PlayerPedId()
-    local hash = joaat(vehName)
-    local veh = GetVehiclePedIsUsing(ped)
-    if not IsModelInCdimage(hash) then return end
-    RequestModel(hash)
-    while not HasModelLoaded(hash) do
-        Wait(0)
-    end
+    local old = GetVehiclePedIsIn(ped, false)
+    local coords, heading = GetEntityCoords(ped), GetEntityHeading(ped)
 
-    if IsPedInAnyVehicle(ped) then
-        SetEntityAsMissionEntity(veh, true, true)
-        DeleteVehicle(veh)
-    end
+    -- In a vehicle: the new one comes in front, the old one stays.
+    if old and old ~= 0 then coords = GetOffsetFromEntityInWorldCoords(old, 0.0, 6.0, 0.0) end
 
-    local vehicle = CreateVehicle(hash, GetEntityCoords(ped), GetEntityHeading(ped), true, false)
-    TaskWarpPedIntoVehicle(ped, vehicle, -1)
-    SetVehicleFuelLevel(vehicle, 100.0)
-    SetVehicleDirtLevel(vehicle, 0.0)
-    SetModelAsNoLongerNeeded(hash)
+    local vehicle, problem = Ascend.ZexM.SpawnVehicle(vehName, vector4(coords.x, coords.y, coords.z, heading), true)
+    if not vehicle then return Ascend.Functions.Notify(problem, 'error', 8000) end
+
     TriggerEvent('vehiclekeys:client:SetOwner', Ascend.Functions.GetPlate(vehicle))
 end)
 
 RegisterNetEvent('Ascend:Command:DeleteVehicle', function()
-    local ped = PlayerPedId()
-    local veh = GetVehiclePedIsUsing(ped)
-    if veh ~= 0 then
-        SetEntityAsMissionEntity(veh, true, true)
-        DeleteVehicle(veh)
-    else
-        local pcoords = GetEntityCoords(ped)
-        local vehicles = GetGamePool('CVehicle')
-        for _, v in pairs(vehicles) do
-            if #(pcoords - GetEntityCoords(v)) <= 5.0 then
-                SetEntityAsMissionEntity(v, true, true)
-                DeleteVehicle(v)
-            end
-        end
-    end
+    local vehicle = GetVehiclePedIsIn(PlayerPedId(), false)
+    if not vehicle or vehicle == 0 then vehicle = Ascend.Functions.GetClosestVehicle() end
+    if vehicle ~= -1 then DeleteVehicle(vehicle) end
 end)
 
 RegisterNetEvent('Ascend:Client:VehicleInfo', function(info)
@@ -180,7 +96,17 @@ end)
 
 -- Other stuff
 
+---A list with gaps (the items, by slot) arrives with its numbers written as text on ZexM.
+local function numberKeys(items)
+    local result = {}
+    for slot, item in pairs(items) do result[tonumber(slot) or slot] = item end
+    return result
+end
+
 RegisterNetEvent('Ascend:Client:OnPlayerUpdated', function(key, val)
+    if key == 'items' and val then val = numberKeys(val) end
+    if key == 'all' and val.items then val.items = numberKeys(val.items) end
+
     if key == 'all' then
         Ascend.PlayerData = val
         TriggerEvent('Ascend:Player:SetPlayerData', val)
@@ -251,6 +177,7 @@ RegisterNetEvent('Ascend:Command:ShowMe3D', function(senderId, msg)
         local displayTime = 5000 + GetGameTimer()
         while displayTime > GetGameTimer() do
             local targetPed = GetPlayerPed(sender)
+            if not targetPed or targetPed == 0 then return end
             local tCoords = GetEntityCoords(targetPed)
             Draw3DText(tCoords, msg)
             Wait(0)
@@ -271,6 +198,6 @@ RegisterNetEvent('Ascend:Client:OnSharedUpdateMultiple', function(tableName, val
     TriggerEvent('Ascend:Client:UpdateObject')
 end)
 
-RegisterNetEvent('Ascend:Client:SharedUpdate', function(table)
-    Ascend.Shared = table
+RegisterNetEvent('Ascend:Client:SharedUpdate', function(shared)
+    for namespace, entries in pairs(shared) do Ascend.Shared[namespace] = entries end
 end)

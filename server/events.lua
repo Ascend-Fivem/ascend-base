@@ -11,8 +11,8 @@ AddEventHandler('playerDropped', function(reason)
     local src = source
     if not Ascend.Players[src] then return end
     local player = Ascend.Players[src]
-    TriggerEvent('ascend-log:server:CreateLog', 'joinleave', 'Dropped', 'red', '**' .. GetPlayerName(src) .. '** (' .. player.PlayerData.license .. ') left..' .. '\n **Reason:** ' .. reason)
     player.Functions.Save()
+    TriggerEvent('ascend-log:server:CreateLog', 'joinleave', 'Dropped', 'red', '**' .. player.PlayerData.name .. '** (' .. player.PlayerData.license .. ') left..' .. '\n **Reason:** ' .. tostring(reason))
     TriggerEvent('Ascend:Server:PlayerDropped', src)
     TriggerEvent('Ascend:Server:OnPlayerUnload', src)
     Ascend.Player_Buckets[player.PlayerData.license] = nil
@@ -29,68 +29,28 @@ AddEventHandler('onResourceStop', function(resName)
 end)
 
 -- Player Connecting
-local readyFunction = MySQL.ready
-local databaseConnected, bansTableExists = readyFunction == nil, readyFunction == nil
-if readyFunction ~= nil then
-    MySQL.ready(function()
-        databaseConnected = true
+-- Only what is known at once is checked here, so nobody waits at the door. The ban is read from the database behind the
+-- loading screen, before the character (zexm/server.lua).
 
-        local DatabaseInfo = Ascend.Functions.GetDatabaseInfo()
-        if not DatabaseInfo or not DatabaseInfo.exists then return end
-
-        local result = MySQL.query.await('SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA = ? AND TABLE_NAME = "bans";', { DatabaseInfo.database })
-        if result and result[1] then
-            bansTableExists = true
-        end
-    end)
-end
-
-local function onPlayerConnecting(name, _, deferrals)
+local function onPlayerConnecting(_, setKickReason)
     local src = source
-    deferrals.defer()
 
-    if Ascend.Config.Server.Closed and not IsPlayerAceAllowed(src, 'qbadmin.join') then
-        return deferrals.done(Ascend.Config.Server.ClosedReason)
+    local function refuse(reason)
+        setKickReason(reason)
+        CancelEvent()
     end
 
-    if not databaseConnected then
-        return deferrals.done(Lang:t('error.connecting_database_error'))
+    if Ascend.Config.Server.Closed and not Ascend.Functions.HasPermission(src, 'admin') then
+        return refuse(Ascend.Config.Server.ClosedReason)
     end
 
-    if Ascend.Config.Server.Whitelist then
-        Wait(0)
-        deferrals.update(string.format(Lang:t('info.checking_whitelisted'), name))
-        if not Ascend.Functions.IsWhitelisted(src) then
-            return deferrals.done(Lang:t('error.not_whitelisted'))
-        end
+    if not Ascend.Functions.IsWhitelisted(src) then
+        return refuse(Lang:t('error.not_whitelisted'))
     end
 
-    Wait(0)
-    deferrals.update(string.format('Hello %s. Your license is being checked', name))
-    local license = Ascend.Functions.GetIdentifier(src, 'license')
-
-    if not license then
-        return deferrals.done(Lang:t('error.no_valid_license'))
-    elseif Ascend.Config.Server.CheckDuplicateLicense and Ascend.Functions.IsLicenseInUse(license) then
-        return deferrals.done(Lang:t('error.duplicate_license'))
+    if not Ascend.Functions.GetIdentifier(src, 'license') then
+        return refuse(Lang:t('error.no_valid_license'))
     end
-
-    Wait(0)
-    deferrals.update(string.format(Lang:t('info.checking_ban'), name))
-
-    if not bansTableExists then
-        return deferrals.done(Lang:t('error.ban_table_not_found'))
-    end
-
-    local success, isBanned, reason = pcall(Ascend.Functions.IsPlayerBanned, src)
-    if not success then return deferrals.done(Lang:t('error.connecting_database_error')) end
-    if isBanned then return deferrals.done(reason) end
-
-    Wait(0)
-    deferrals.update(string.format(Lang:t('info.join_server'), name))
-    deferrals.done()
-
-    TriggerClientEvent('Ascend:Client:SharedUpdate', src, Ascend.Shared)
 end
 
 AddEventHandler('playerConnecting', onPlayerConnecting)
@@ -152,6 +112,7 @@ end)
 -- Player
 
 local updateCooldowns = {}
+AddEventHandler('playerDropped', function() updateCooldowns[source] = nil end)
 RegisterNetEvent('Ascend:UpdatePlayer', function()
     local src = source
     local now = GetGameTimer()
@@ -270,20 +231,16 @@ end)
 
 -- Use this for player vehicle spawning
 -- Vehicle server-side spawning callback (netId)
--- use the netid on the client with the NetworkGetEntityFromNetworkId native
--- convert it to a vehicle via the NetToVeh native
+-- use the netid on the client with SixM.GetVehicleFromNetworkId(netId)
 Ascend.Functions.CreateCallback('Ascend:Server:SpawnVehicle', function(source, cb, model, coords, warp)
-    local veh = Ascend.Functions.SpawnVehicle(source, model, coords, warp)
-    cb(DoesEntityExist(veh) and NetworkGetNetworkIdFromEntity(veh) or nil)
+    cb(Ascend.Functions.SpawnVehicle(source, model, coords, warp))
 end)
 
 -- Use this for long distance vehicle spawning
 -- vehicle server-side spawning callback (netId)
--- use the netid on the client with the NetworkGetEntityFromNetworkId native
--- convert it to a vehicle via the NetToVeh native
+-- use the netid on the client with SixM.GetVehicleFromNetworkId(netId)
 Ascend.Functions.CreateCallback('Ascend:Server:CreateVehicle', function(source, cb, model, coords, warp)
-    local veh = Ascend.Functions.CreateAutomobile(source, model, coords, warp)
-    cb(DoesEntityExist(veh) and NetworkGetNetworkIdFromEntity(veh) or nil)
+    cb(Ascend.Functions.SpawnVehicle(source, model, coords, warp))
 end)
 
 --Ascend.Functions.CreateCallback('Ascend:HasItem', function(source, cb, items, amount)

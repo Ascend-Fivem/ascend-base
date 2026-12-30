@@ -1,26 +1,19 @@
 Ascend.Commands = {}
 Ascend.Commands.List = {}
-Ascend.Commands.IgnoreList = { -- Ignore old perm levels while keeping backwards compatibility
-    ['god'] = true,            -- We don't need to create an ace because god is allowed all commands
-    ['user'] = true            -- We don't need to create an ace because builtin.everyone
-}
 
-CreateThread(function() -- Add ace to node for perm checking
-    local permissions = Ascend.Config.Server.Permissions
-    for i = 1, #permissions do
-        local permission = permissions[i]
-        ExecuteCommand(('add_ace Ascend.%s %s allow'):format(permission, permission))
-    end
-end)
+-- The groups god, admin and mod get their rights in server.cfg: ZexM refuses add_ace from a script. Who may use a command is
+-- checked here instead, from the permission it was added with.
 
 -- Register & Refresh Commands
 
 function Ascend.Commands.Add(name, help, arguments, argsrequired, callback, permission, ...)
-    local restricted = true                                  -- Default to restricted for all commands
     if not permission then permission = 'user' end           -- some commands don't pass permission level
-    if permission == 'user' then restricted = false end      -- allow all users to use command
 
-    RegisterCommand(name, function(source, args, rawCommand) -- Register command within fivem
+    RegisterCommand(name, function(source, args, rawCommand)
+        if not Ascend.Commands.IsAllowed(source, name) then
+            return TriggerClientEvent('Ascend:Notify', source, Lang:t('error.no_access'), 'error')
+        end
+
         if argsrequired and #args < #arguments then
             return TriggerClientEvent('chat:addMessage', source, {
                 color = { 255, 0, 0 },
@@ -33,24 +26,12 @@ function Ascend.Commands.Add(name, help, arguments, argsrequired, callback, perm
         if WasEventCanceled() then return end
 
         callback(source, args, rawCommand)
-    end, restricted)
+    end, false)
 
-    local extraPerms = ... and table.pack(...) or nil
-    if extraPerms then
-        extraPerms[extraPerms.n + 1] = permission -- The `n` field is the number of arguments in the packed table
-        extraPerms.n += 1
-        permission = extraPerms
-        for i = 1, permission.n do
-            if not Ascend.Commands.IgnoreList[permission[i]] then -- only create aces for extra perm levels
-                ExecuteCommand(('add_ace Ascend.%s command.%s allow'):format(permission[i], name))
-            end
-        end
-        permission.n = nil
+    if ... then
+        permission = { permission, ... }
     else
         permission = tostring(permission:lower())
-        if not Ascend.Commands.IgnoreList[permission] then -- only create aces for extra perm levels
-            ExecuteCommand(('add_ace Ascend.%s command.%s allow'):format(permission, name))
-        end
     end
 
     Ascend.Commands.List[name:lower()] = {
@@ -63,13 +44,31 @@ function Ascend.Commands.Add(name, help, arguments, argsrequired, callback, perm
     }
 end
 
+---@param source number
+---@param name string
+---@return boolean
+function Ascend.Commands.IsAllowed(source, name)
+    local command = Ascend.Commands.List[name:lower()]
+    if not command then return false end
+    if source == 0 then return true end
+
+    local permissions = command.permission
+    if type(permissions) ~= 'table' then permissions = { permissions } end
+
+    for _, permission in pairs(permissions) do
+        if permission == 'user' or IsPlayerAceAllowed(source, permission) then return true end
+    end
+
+    return IsPlayerAceAllowed(source, 'command.' .. command.name) == true
+end
+
 function Ascend.Commands.Refresh(source)
     local src = source
     local Player = Ascend.Functions.GetPlayer(src)
     local suggestions = {}
     if Player then
         for command, info in pairs(Ascend.Commands.List) do
-            local hasPerm = IsPlayerAceAllowed(tostring(src), 'command.' .. command)
+            local hasPerm = Ascend.Commands.IsAllowed(src, command)
             if hasPerm then
                 suggestions[#suggestions + 1] = {
                     name = '/' .. command,
@@ -91,6 +90,7 @@ Ascend.Commands.Add('tp', Lang:t('command.tp.help'), { { name = Lang:t('command.
             local target = GetPlayerPed(tonumber(args[1]))
             if target ~= 0 then
                 local coords = GetEntityCoords(target)
+                Ascend.ZexM.AllowTeleport(source, coords)
                 TriggerClientEvent('Ascend:Command:TeleportToPlayer', source, coords)
             else
                 TriggerClientEvent('Ascend:Notify', source, Lang:t('error.not_online'), 'error')
@@ -98,6 +98,7 @@ Ascend.Commands.Add('tp', Lang:t('command.tp.help'), { { name = Lang:t('command.
         else
             local location = Ascend.Shared.Locations[args[1]]
             if location then
+                Ascend.ZexM.AllowTeleport(source, location)
                 TriggerClientEvent('Ascend:Command:TeleportToCoords', source, location.x, location.y, location.z, location.w)
             else
                 TriggerClientEvent('Ascend:Notify', source, Lang:t('error.location_not_exist'), 'error')
@@ -110,6 +111,7 @@ Ascend.Commands.Add('tp', Lang:t('command.tp.help'), { { name = Lang:t('command.
             local z = tonumber((args[3]:gsub(',', '')))
             local heading = args[4] and tonumber((args[4]:gsub(',', ''))) or false
             if x and y and z then
+                Ascend.ZexM.AllowTeleport(source, { x = x + .0, y = y + .0, z = z + .0 })
                 TriggerClientEvent('Ascend:Command:TeleportToCoords', source, x + .0, y + .0, z + .0, heading and heading + .0 or false)
             else
                 TriggerClientEvent('Ascend:Notify', source, Lang:t('error.wrong_format'), 'error')
@@ -193,13 +195,13 @@ Ascend.Commands.Add('car', Lang:t('command.car.help'), { { name = Lang:t('comman
 end, 'admin')
 
 Ascend.Commands.Add('dv', Lang:t('command.dv.help'), {}, false, function(source)
-    TriggerClientEvent('Ascend:Command:DeleteVehicle', source)
+    local netId = Ascend.Functions.TriggerClientCallback('ascend-base:zexm:findVehicle', source)
+    if netId then Ascend.ZexM.DeleteVehicle(netId) end
 end, 'admin')
 
 Ascend.Commands.Add('dvall', Lang:t('command.dvall.help'), {}, false, function()
-    local vehicles = GetAllVehicles()
-    for _, vehicle in ipairs(vehicles) do
-        DeleteEntity(vehicle)
+    for _, vehicle in pairs(Ascend.ZexM.GetVehicles()) do
+        Ascend.ZexM.DeleteVehicle(vehicle.id)
     end
 end, 'admin')
 
@@ -219,6 +221,23 @@ Ascend.Commands.Add('dvo', Lang:t('command.dvo.help'), {}, false, function()
     for _, object in ipairs(objects) do
         DeleteEntity(object)
     end
+end, 'admin')
+
+-- Death
+
+Ascend.Commands.Add('revive', 'Get a player up (Admin Only)', { { name = 'id', help = 'Player ID, empty: you' } }, false, function(source, args)
+    if not Ascend.Functions.RevivePlayer(tonumber(args[1]) or source) then
+        TriggerClientEvent('Ascend:Notify', source, Lang:t('error.not_online'), 'error')
+    end
+end, 'admin')
+
+Ascend.Commands.Add('coords', 'Show where you are, to write it in a script (Admin Only)', {}, false, function(source)
+    local ped = GetPlayerPed(source)
+    local coords = GetEntityCoords(ped)
+    local text = ('vector4(%.2f, %.2f, %.2f, %.1f)'):format(coords.x, coords.y, coords.z, GetEntityHeading(ped) or 0.0)
+
+    print(text)
+    TriggerClientEvent('chat:addMessage', source, { args = { 'Coords', text } })
 end, 'admin')
 
 -- Money

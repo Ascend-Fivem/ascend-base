@@ -1,4 +1,14 @@
 local Translations = {
+    zexm = {
+        death_title = 'You are down',
+        death_wait = 'You can get up in %{value} s',
+        death_key = 'Press %{key} to get up',
+        death_key_auto = 'Press %{key} to get up (%{value} s)',
+        unknown_vehicle = 'There is no vehicle called %{value}',
+        unknown_vehicle_close = 'There is no vehicle called %{value}. Close: %{names}',
+        vehicle_failed = 'The game did not make this vehicle.',
+        no_vehicle = 'There is no vehicle close to you',
+    },
     error = {
         not_online                  = 'Player not online',
         wrong_format                = 'Incorrect format',
@@ -9,8 +19,8 @@ local Translations = {
         item_not_exist              = 'Item does not exist',
         too_heavy                   = 'Inventory too full',
         location_not_exist          = 'Location does not exist',
-        duplicate_license           = '[QBCORE] - Duplicate Rockstar License Found',
-        no_valid_license            = '[QBCORE] - No Valid Rockstar License Found',
+        duplicate_license           = '[QBCORE] - You joined again from another game',
+        no_valid_license            = '[QBCORE] - ZexM gave no license for you',
         not_whitelisted             = '[QBCORE] - You\'re not whitelisted for this server',
         server_already_open         = 'The server is already open',
         server_already_closed       = 'The server is already closed',

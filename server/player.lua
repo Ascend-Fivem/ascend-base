@@ -493,8 +493,7 @@ end
 -- ─────────────────────────── save / persistence ─────────────────────────────
 
 function Ascend.Player.Save(source)
-    local ped        = GetPlayerPed(source)
-    local pcoords    = GetEntityCoords(ped)
+    Ascend.ZexM.UpdatePosition(source)
     local PlayerData = Ascend.Players[source] and Ascend.Players[source].PlayerData
     if PlayerData then
         MySQL.insert('INSERT INTO players (citizenid, cid, license, name, money, charinfo, job, gang, position, metadata) VALUES (:citizenid, :cid, :license, :name, :money, :charinfo, :job, :gang, :position, :metadata) ON DUPLICATE KEY UPDATE cid = :cid, name = :name, money = :money, charinfo = :charinfo, job = :job, gang = :gang, position = :position, metadata = :metadata', {
@@ -506,7 +505,7 @@ function Ascend.Player.Save(source)
             charinfo  = json.encode(PlayerData.charinfo),
             job       = json.encode(PlayerData.job),
             gang      = json.encode(PlayerData.gang),
-            position  = json.encode(pcoords),
+            position  = json.encode(PlayerData.position),
             metadata  = json.encode(PlayerData.metadata)
         })
         if usesAscendInventory() then exports['ascend-inventory']:SaveInventory(source) end
@@ -539,6 +538,7 @@ end
 
 -- ─────────────────────────── character deletion ─────────────────────────────
 
+-- The ones that don't exist here are left out.
 local playertables = {
     { table = 'players' },
     { table = 'apartments' },
@@ -554,15 +554,26 @@ local playertables = {
     { table = 'player_vehicles' },
 }
 
+local function deleteQueries(citizenid)
+    local existing, queries = {}, {}
+    local rows = MySQL.query.await("SELECT TABLE_NAME AS name FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND COLUMN_NAME = 'citizenid'")
+
+    for _, row in ipairs(rows or {}) do existing[row.name] = true end
+
+    for _, entry in ipairs(playertables) do
+        if existing[entry.table] then
+            queries[#queries + 1] = { query = ('DELETE FROM %s WHERE citizenid = ?'):format(entry.table), values = { citizenid } }
+        end
+    end
+
+    return queries
+end
+
 function Ascend.Player.DeleteCharacter(source, citizenid)
     local license = Ascend.Functions.GetIdentifier(source, 'license')
     local result  = MySQL.scalar.await('SELECT license FROM players where citizenid = ?', { citizenid })
     if license == result then
-        local query   = 'DELETE FROM %s WHERE citizenid = ?'
-        local queries = {}
-        for i = 1, #playertables do
-            queries[i] = { query = query:format(playertables[i].table), values = { citizenid } }
-        end
+        local queries = deleteQueries(citizenid)
         MySQL.transaction(queries, function(result2)
             if result2 then
                 TriggerEvent('ascend-log:server:CreateLog', 'joinleave', 'Character Deleted', 'red',
@@ -578,8 +589,6 @@ end
 function Ascend.Player.ForceDeleteCharacter(citizenid)
     local result = MySQL.scalar.await('SELECT license FROM players where citizenid = ?', { citizenid })
     if not result then return end
-    local query    = 'DELETE FROM %s WHERE citizenid = ?'
-    local queries  = {}
     local existing = Ascend.Functions.GetPlayerByCitizenId(citizenid)
     if existing then
         local src = existing.PlayerData.source
@@ -588,9 +597,7 @@ function Ascend.Player.ForceDeleteCharacter(citizenid)
         Ascend.PlayersByCitizenId[citizenid] = nil
         DropPlayer(src, 'An admin deleted the character which you are currently using')
     end
-    for i = 1, #playertables do
-        queries[i] = { query = query:format(playertables[i].table), values = { citizenid } }
-    end
+    local queries = deleteQueries(citizenid)
     MySQL.transaction(queries, function(result2)
         if result2 then
             TriggerEvent('ascend-log:server:CreateLog', 'joinleave', 'Character Force Deleted', 'red',

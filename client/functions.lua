@@ -398,27 +398,10 @@ function Ascend.Functions.LoadModel(model, timeout)
     return HasModelLoaded(modelName), modelName
 end
 
-function Ascend.Functions.SpawnVehicle(model, cb, coords, isnetworked, teleportInto)
-    local ped = PlayerPedId()
-    model = type(model) == 'string' and joaat(model) or model
-    if not IsModelInCdimage(model) then return end
-    if coords then
-        coords = type(coords) == 'table' and vec3(coords.x, coords.y, coords.z) or coords
-    else
-        coords = GetEntityCoords(ped)
-    end
-    isnetworked = isnetworked == nil or isnetworked
-    Ascend.Functions.LoadModel(model)
-    local veh = CreateVehicle(model, coords.x, coords.y, coords.z, coords.w, isnetworked, false)
-    local netid = NetworkGetNetworkIdFromEntity(veh)
-    SetVehicleHasBeenOwnedByPlayer(veh, true)
-    SetNetworkIdCanMigrate(netid, true)
-    SetVehicleNeedsToBeHotwired(veh, false)
-    SetVehRadioStation(veh, 'OFF')
-    SetVehicleFuelLevel(veh, 100.0)
-    SetModelAsNoLongerNeeded(model)
-    if teleportInto then TaskWarpPedIntoVehicle(PlayerPedId(), veh, -1) end
-    if cb then cb(veh) end
+function Ascend.Functions.SpawnVehicle(model, cb, coords, _, teleportInto)
+    local vehicle, problem = Ascend.ZexM.SpawnVehicle(model, coords, teleportInto)
+    if not vehicle then return Ascend.Functions.Notify(problem, 'error', 8000) end
+    if cb then cb(vehicle) end
 end
 
 function Ascend.Functions.DeleteVehicle(vehicle)
@@ -900,6 +883,9 @@ end
 
 function Ascend.Functions.DrawText3D(x, y, z, text)
     -- Use local function instead
+    -- ZexM has no SetDrawOrigin: the place on the screen is asked for.
+    local onScreen, screenX, screenY = World3dToScreen2d(x, y, z)
+    if not onScreen then return end
     SetTextScale(0.35, 0.35)
     SetTextFont(4)
     SetTextProportional(1)
@@ -907,11 +893,9 @@ function Ascend.Functions.DrawText3D(x, y, z, text)
     BeginTextCommandDisplayText('STRING')
     SetTextCentre(true)
     AddTextComponentSubstringPlayerName(text)
-    SetDrawOrigin(x, y, z, 0)
-    EndTextCommandDisplayText(0.0, 0.0)
+    EndTextCommandDisplayText(screenX, screenY)
     local factor = (string.len(text)) / 370
-    DrawRect(0.0, 0.0 + 0.0125, 0.017 + factor, 0.03, 0, 0, 0, 75)
-    ClearDrawOrigin()
+    DrawRect(screenX, screenY + 0.0125, 0.017 + factor, 0.03, 0, 0, 0, 75)
 end
 
 function Ascend.Functions.RequestAnimDict(animDict, timeout)

@@ -214,19 +214,16 @@ end
 
 --- @param source number source player's server ID.
 --- @param coords vector The coordinates to calculate the distance from. Can be a table with x, y, z fields or a vector3. If not provided, the source player's Ped's coordinates are used.
---- @return number closestVehicle - The Vehicle that is closest to the source player (or the provided coordinates). Returns -1 if no Vehicles are found.
+--- @return number closestVehicle - The network id of the Vehicle that is closest to the source player (or the provided coordinates). Returns -1 if no Vehicles are found.
 --- @return number closestDistance - The distance to the closest Vehicle. Returns -1 if no Vehicles are found.
 function Ascend.Functions.GetClosestVehicle(source, coords)
-    local ped = GetPlayerPed(source)
-    local vehicles = GetAllVehicles()
+    coords = coords or GetEntityCoords(GetPlayerPed(source))
+    local origin = vector3(coords.x, coords.y, coords.z)
     local closestDistance, closestVehicle = -1, -1
-    if coords then coords = type(coords) == 'table' and vector3(coords.x, coords.y, coords.z) or coords end
-    if not coords then coords = GetEntityCoords(ped) end
-    for i = 1, #vehicles do
-        local vehicleCoords = GetEntityCoords(vehicles[i])
-        local distance = #(vehicleCoords - coords)
+    for _, vehicle in pairs(Ascend.ZexM.GetVehicles()) do
+        local distance = #(vector3(vehicle.x, vehicle.y, vehicle.z) - origin)
         if closestDistance == -1 or closestDistance > distance then
-            closestVehicle = vehicles[i]
+            closestVehicle = vehicle.id
             closestDistance = distance
         end
     end
@@ -321,88 +318,29 @@ function Ascend.Functions.GetEntitiesInBucket(bucket)
     return curr_bucket_pool
 end
 
----Server side vehicle creation with optional callback
----the CreateVehicle RPC still uses the client for creation so players must be near
----@param source any
----@param model any
----@param coords vector
----@param warp boolean
----@return number
+---Creates a vehicle. On ZexM the game of a player makes it: `source` has to be in the world.
+---@param source number
+---@param model string | number
+---@param coords? vector
+---@param warp? boolean
+---@return number? netId the network id, the same for the server and every player. nil if the game refused
 function Ascend.Functions.SpawnVehicle(source, model, coords, warp)
-    local ped = GetPlayerPed(source)
-    model = type(model) == 'string' and joaat(model) or model
-    if not coords then coords = GetEntityCoords(ped) end
-    local heading = coords.w and coords.w or 0.0
-    local veh = CreateVehicle(model, coords.x, coords.y, coords.z, heading, true, true)
-    local t = 0
-    while not DoesEntityExist(veh) and t < 1000 do
-        Wait(0)
-        t += 1
+    if coords then
+        coords = { x = coords.x, y = coords.y, z = coords.z, w = coords.w }
     end
-    if warp then
-        t = 0
-        while GetVehiclePedIsIn(ped) ~= veh and t < 100 do
-            Wait(0)
-            t += 1
-            TaskWarpPedIntoVehicle(ped, veh, -1)
-        end
-    end
-    t = 0
-    while NetworkGetEntityOwner(veh) ~= source and t < 1000 do
-        Wait(0)
-        t += 1
-    end
-    return veh
+    return Ascend.Functions.TriggerClientCallback('ascend-base:zexm:spawnVehicle', source, model, coords, warp)
 end
 
----Server side vehicle creation with optional callback
----the CreateAutomobile native is still experimental but doesn't use client for creation
----doesn't work for all vehicles!
----comment
----@param source any
----@param model any
----@param coords vector
----@param warp boolean
----@return number
-function Ascend.Functions.CreateAutomobile(source, model, coords, warp)
-    model = type(model) == 'string' and joaat(model) or model
-    if not coords then coords = GetEntityCoords(GetPlayerPed(source)) end
-    local heading = coords.w and coords.w or 0.0
-    local CreateAutomobile = `CREATE_AUTOMOBILE`
-    local veh = Citizen.InvokeNative(CreateAutomobile, model, coords, heading, true, true)
-    local t = 0
-    while not DoesEntityExist(veh) and t < 1000 do
-        Wait(0)
-        t += 1
-    end
-    if warp then TaskWarpPedIntoVehicle(GetPlayerPed(source), veh, -1) end
-    return veh
-end
+Ascend.Functions.CreateAutomobile = Ascend.Functions.SpawnVehicle
 
---- New & more reliable server side native for creating vehicles
----comment
----@param source any
----@param model any
----@param vehtype any
--- The appropriate vehicle type for the model info.
--- Can be one of automobile, bike, boat, heli, plane, submarine, trailer, and (potentially), train.
--- This should be the same type as the type field in vehicles.meta.
----@param coords vector
----@param warp boolean
----@return number
-function Ascend.Functions.CreateVehicle(source, model, vehtype, coords, warp)
-    model = type(model) == 'string' and joaat(model) or model
-    vehtype = type(vehtype) == 'string' and tostring(vehtype) or vehtype
-    if not coords then coords = GetEntityCoords(GetPlayerPed(source)) end
-    local heading = coords.w and coords.w or 0.0
-    local veh = CreateVehicleServerSetter(model, vehtype, coords, heading)
-    local t = 0
-    while not DoesEntityExist(veh) and t < 1000 do
-        Wait(0)
-        t += 1
-    end
-    if warp then TaskWarpPedIntoVehicle(GetPlayerPed(source), veh, -1) end
-    return veh
+---@param source number
+---@param model string | number
+---@param _ string? the type of the vehicle: ZexM finds it by itself
+---@param coords? vector
+---@param warp? boolean
+---@return number? netId
+function Ascend.Functions.CreateVehicle(source, model, _, coords, warp)
+    return Ascend.Functions.SpawnVehicle(source, model, coords, warp)
 end
 
 function PaycheckInterval()
@@ -462,18 +400,23 @@ function Ascend.Functions.TriggerClientCallback(name, source, ...)
         firstArg = 2
     end
 
-    Ascend.ClientCallbacks[name .. source] = {
+    local pending = {
         callback = cb,
         promise = promise.new()
     }
+    Ascend.ClientCallbacks[name .. source] = pending
+
+    -- The player may leave, or their game may never answer.
+    SetTimeout(35000, function()
+        if Ascend.ClientCallbacks[name .. source] ~= pending then return end
+        Ascend.ClientCallbacks[name .. source] = nil
+        pending.promise:resolve(nil)
+    end)
 
     TriggerClientEvent('Ascend:Client:TriggerClientCallback', source, name, table.unpack(args, firstArg, args.n))
 
     if cb == nil then
-        Citizen.Await(Ascend.ClientCallbacks[name .. source].promise)
-        local value = Ascend.ClientCallbacks[name .. source].promise.value
-        Ascend.ClientCallbacks[name .. source] = nil
-        return value
+        return Citizen.Await(pending.promise)
     end
 end
 
@@ -559,20 +502,6 @@ function Ascend.Functions.Kick(source, reason, setKickReason, deferrals)
         if source then
             DropPlayer(source, reason)
         end
-        for _ = 0, 4 do
-            while true do
-                if source then
-                    if GetPlayerPing(source) < 0 then
-                        break
-                    end
-                    CreateThread(function()
-                        DropPlayer(source, reason)
-                    end)
-                end
-                Wait(100)
-            end
-            Wait(5000)
-        end
     end)
 end
 
@@ -592,7 +521,8 @@ end
 ---@param permission string
 function Ascend.Functions.AddPermission(source, permission)
     if not IsPlayerAceAllowed(source, permission) then
-        ExecuteCommand(('add_principal player.%s Ascend.%s'):format(source, permission))
+        -- ZexM refuses add_principal from a script, but has this function for a player in a group.
+        AddPrincipal(('player.%s'):format(source), ('group.%s'):format(permission))
         Ascend.Commands.Refresh(source)
         TriggerClientEvent('Ascend:Client:OnPermissionUpdate', source)
     end
@@ -604,7 +534,7 @@ end
 function Ascend.Functions.RemovePermission(source, permission)
     if permission then
         if IsPlayerAceAllowed(source, permission) then
-            ExecuteCommand(('remove_principal player.%s Ascend.%s'):format(source, permission))
+            RemovePrincipal(('player.%s'):format(source), ('group.%s'):format(permission))
             Ascend.Commands.Refresh(source)
             TriggerClientEvent('Ascend:Client:OnPermissionUpdate', source)
         end
@@ -612,7 +542,7 @@ function Ascend.Functions.RemovePermission(source, permission)
         local removed = false
         for _, v in pairs(Ascend.Config.Server.Permissions) do
             if IsPlayerAceAllowed(source, v) then
-                ExecuteCommand(('remove_principal player.%s Ascend.%s'):format(source, v))
+                RemovePrincipal(('player.%s'):format(source), ('group.%s'):format(v))
                 Ascend.Commands.Refresh(source)
                 removed = true
             end
@@ -632,6 +562,9 @@ end
 function Ascend.Functions.HasPermission(source, permission)
     if type(permission) == 'string' then
         if IsPlayerAceAllowed(source, permission) then return true end
+
+        local command = permission:match('^command%.(.+)$')
+        if command then return Ascend.Commands.IsAllowed(source, command) end
     elseif type(permission) == 'table' then
         for _, permLevel in pairs(permission) do
             if IsPlayerAceAllowed(source, permLevel) then return true end
@@ -694,31 +627,8 @@ end
 -- Retrieves information about the database connection.
 --- @return table; A table containing the database information.
 function Ascend.Functions.GetDatabaseInfo()
-    local details = {
-        exists = false,
-        database = '',
-    }
-    local connectionString = GetConvar('mysql_connection_string', '')
-
-    if connectionString == '' then
-        return details
-    elseif connectionString:find('mysql://') then
-        connectionString = connectionString:sub(9, -1)
-        details.database = connectionString:sub(connectionString:find('/') + 1, -1):gsub('[%?]+[%w%p]*$', '')
-        details.exists = true
-        return details
-    else
-        connectionString = { string.strsplit(';', connectionString) }
-
-        for i = 1, #connectionString do
-            local v = connectionString[i]
-            if v:match('database') then
-                details.database = v:sub(10, #v)
-                details.exists = true
-                return details
-            end
-        end
-    end
+    local database = MySQL.scalar.await('SELECT DATABASE()')
+    return { exists = database ~= nil, database = database or '' }
 end
 
 ---Check for duplicate license

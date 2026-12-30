@@ -2,7 +2,7 @@ Ascend = {}
 Ascend.Config = {}
 
 Ascend.Config.MaxPlayers = GetConvarInt('sv_maxclients', 48) -- Gets max players from config file, default 48
-Ascend.Config.DefaultSpawn = vector4(-1035.71, -2731.87, 12.86, 0.0)
+Ascend.Config.DefaultSpawn = vector4(-2152.20, -5613.62, 4.84, 186.0)
 Ascend.Config.UpdateInterval = 5                             -- how often to update player data in minutes
 Ascend.Config.StatusInterval = 5000                          -- how often to check hunger/thirst status in milliseconds
 
@@ -106,7 +106,7 @@ Ascend.Config.Player.PlayerDefaults = {
 }
 
 Ascend.Config.Server = {}                                    -- General server config
-Ascend.Config.Server.Closed = false                          -- Set server closed (no one can join except people with ace permission 'qbadmin.join')
+Ascend.Config.Server.Closed = false                          -- Set server closed (only the admins can join)
 Ascend.Config.Server.ClosedReason = 'Server Closed'          -- Reason message to display when people can't join the server
 Ascend.Config.Server.Uptime = 0                              -- Time the server has been up.
 Ascend.Config.Server.Whitelist = false                       -- Enable or disable whitelist on the server
@@ -114,7 +114,20 @@ Ascend.Config.Server.WhitelistPermission = 'admin'           -- Permission that'
 Ascend.Config.Server.PVP = true                              -- Enable or disable pvp on the server (Ability to shoot other players)
 Ascend.Config.Server.Discord = ''                            -- Discord invite link
 Ascend.Config.Server.CheckDuplicateLicense = true            -- Check for duplicate rockstar license on join
-Ascend.Config.Server.Permissions = { 'god', 'admin', 'mod' } -- Add as many groups as you want here after creating them in your server.cfg
+Ascend.Config.Server.Permissions = { 'god', 'admin', 'mod' } -- Add as many groups as you want here after creating them in your server.cfg (add_ace group.<name> <name> allow)
+
+Ascend.Config.ZexM = {
+    AutoLogin = true,         -- loads the last character of the player when they join, or makes their first one. false: a multicharacter script calls Ascend.Player.Login
+    KeepZexCharacters = true, -- the name and the look made with zexframework are kept, once per player
+    Death = {
+        Enabled = true, -- false: another script (an ambulance job) gets the players up
+        KeyAfter = 10,  -- seconds on the ground before they can press E
+        AutoAfter = 60, -- seconds before they get up by themselves. 0: never
+        Places = {      -- the closest one is used
+            vector4(-2152.20, -5613.62, 4.84, 186.0),
+        },
+    },
+}
 
 Ascend.Config.Commands = {}                                  -- Command Configuration
 Ascend.Config.Commands.OOCColor = { 255, 151, 133 }          -- RGB color code for the OOC command
